@@ -1,0 +1,50 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background: #f4f6fa;
+  color: #1f2937;
+}
+
+.pagina {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.pagina h1 {
+  font-size: 1.6rem;
+  font-weight: 500;
+  margin: 0 0 4px;
+}
+
+.subtitulo {
+  color: #6b7280;
+  margin: 0 0 20px;
+}
+
+.mensaje-error {
+  background: #fdecea;
+  color: #b3261e;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 0.9rem;
+}
+
+.mensaje-ok {
+  background: #e7f6ec;
+  color: #1b6e3a;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 0.9rem;
+}
+
+.mat-mdc-form-field {
+  width: 100%;
+}

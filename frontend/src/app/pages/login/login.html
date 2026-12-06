@@ -1,0 +1,57 @@
+<div class="contenedor">
+  <mat-card class="tarjeta" appearance="outlined">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+    <mat-card-header>
+      <div class="logo"><mat-icon>school</mat-icon></div>
+      <mat-card-title>Sistema de Gestión Escolar</mat-card-title>
+      <mat-card-subtitle>Inicia sesión para continuar</mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      @if (sesionExpirada) {
+        <div class="mensaje-error">Tu sesión expiró. Inicia sesión de nuevo.</div>
+      }
+      @if (error()) {
+        <div class="mensaje-error" role="alert">{{ error() }}</div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="entrar()" novalidate>
+        <mat-form-field appearance="outline">
+          <mat-label>Usuario o correo</mat-label>
+          <input matInput formControlName="username" autocomplete="username" autofocus />
+          @if (form.controls.username.hasError('required')) {
+            <mat-error>Ingresa tu usuario</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Contraseña</mat-label>
+          <input
+            matInput
+            formControlName="password"
+            [type]="verPassword() ? 'text' : 'password'"
+            autocomplete="current-password"
+          />
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="verPassword.set(!verPassword())"
+            [attr.aria-label]="verPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          >
+            <mat-icon>{{ verPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          @if (form.controls.password.hasError('required')) {
+            <mat-error>Ingresa tu contraseña</mat-error>
+          }
+        </mat-form-field>
+
+        <button mat-flat-button class="entrar" type="submit" [disabled]="cargando()">Iniciar sesión</button>
+      </form>
+
+      <a class="olvido" routerLink="/olvide-contrasena">¿Olvidaste tu contraseña?</a>
+    </mat-card-content>
+  </mat-card>
+</div>

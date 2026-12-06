@@ -1,0 +1,41 @@
+<mat-sidenav-container class="contenedor">
+  <mat-sidenav #nav [mode]="movil() ? 'over' : 'side'" [opened]="!movil()" class="lateral">
+    <div class="marca">
+      <mat-icon>school</mat-icon>
+      <span>Gestión Escolar</span>
+    </div>
+    <mat-nav-list>
+      @for (item of menu(); track item.route) {
+        <a
+          mat-list-item
+          [routerLink]="item.route"
+          routerLinkActive="activo"
+          (click)="movil() && nav.close()"
+        >
+          <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+          <span matListItemTitle>{{ item.label }}</span>
+        </a>
+      }
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar class="barra">
+      @if (movil()) {
+        <button mat-icon-button (click)="nav.toggle()" aria-label="Abrir menú">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+      <span class="espacio"></span>
+      <div class="usuario">
+        <span class="nombre">{{ auth.usuario()?.nombre }}</span>
+        <span class="rol">{{ rolLabel() }}</span>
+      </div>
+      <button mat-icon-button (click)="auth.logout()" aria-label="Cerrar sesión" title="Cerrar sesión">
+        <mat-icon>logout</mat-icon>
+      </button>
+    </mat-toolbar>
+
+    <router-outlet />
+  </mat-sidenav-content>
+</mat-sidenav-container>

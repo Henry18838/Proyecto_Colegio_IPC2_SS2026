@@ -1,0 +1,57 @@
+.contenedor {
+  height: 100vh;
+}
+
+.lateral {
+  width: 250px;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 20px;
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: #1a56db;
+}
+
+.activo {
+  background: #e8f0fe;
+}
+
+.barra {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.espacio {
+  flex: 1;
+}
+
+.usuario {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+  margin-right: 8px;
+}
+
+.nombre {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.rol {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+@media (max-width: 520px) {
+  .rol {
+    display: none;
+  }
+}
