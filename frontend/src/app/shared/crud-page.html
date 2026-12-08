@@ -1,0 +1,134 @@
+<div class="pagina">
+  <div class="encabezado">
+    <div>
+      <h1>{{ cfg.titulo }}</h1>
+      <p class="subtitulo">{{ cfg.subtitulo }}</p>
+    </div>
+    @if (puedeEscribir()) {
+      <button mat-flat-button (click)="abrirFormulario(null)">
+        <mat-icon>add</mat-icon>
+        {{ cfg.botonNuevo }}
+      </button>
+    }
+  </div>
+
+  <div class="filtros">
+    @if (cfg.busqueda) {
+      <mat-form-field appearance="outline" class="buscar">
+        <mat-label>Buscar</mat-label>
+        <input matInput [formControl]="busqueda" />
+        <mat-icon matSuffix>search</mat-icon>
+      </mat-form-field>
+    }
+
+    @for (f of cfg.filtros ?? []; track f.clave) {
+      <mat-form-field appearance="outline">
+        <mat-label>{{ f.etiqueta }}</mat-label>
+        <mat-select [formControl]="filtrosCtl[f.clave]" (selectionChange)="filtrar()">
+          <mat-option value="">Todos</mat-option>
+          @for (o of f.opciones; track o.valor) {
+            <mat-option [value]="o.valor">{{ o.etiqueta }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+
+    @if (cfg.conEstado) {
+      <mat-form-field appearance="outline">
+        <mat-label>Estado</mat-label>
+        <mat-select [formControl]="filtroEstado" (selectionChange)="filtrar()">
+          <mat-option value="">Todos</mat-option>
+          <mat-option value="true">Activos</mat-option>
+          <mat-option value="false">Inactivos</mat-option>
+        </mat-select>
+      </mat-form-field>
+    }
+  </div>
+
+  @if (error()) {
+    <div class="mensaje-error" role="alert">{{ error() }}</div>
+  }
+
+  <div class="tabla-contenedor">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+    <div class="scroll">
+      <table class="tabla">
+        <thead>
+          <tr>
+            @for (col of cfg.columnas; track col.clave) {
+              <th>{{ col.titulo }}</th>
+            }
+            @if (puedeEscribir()) {
+              <th class="acciones">Acciones</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (fila of filas(); track fila['id']) {
+            <tr>
+              @for (col of cfg.columnas; track col.clave) {
+                <td>
+                  @if (col.tipo === 'estado') {
+                    <span class="chip" [class.activo]="fila[col.clave]">
+                      {{ fila[col.clave] ? (col.etiquetaSi ?? 'Activo') : (col.etiquetaNo ?? 'Inactivo') }}
+                    </span>
+                  } @else {
+                    {{ texto(fila, col) }}
+                  }
+                </td>
+              }
+              @if (puedeEscribir()) {
+                <td class="acciones">
+                  @if (puedeEditar(fila)) {
+                    <button mat-icon-button (click)="abrirFormulario(fila)" matTooltip="Editar" aria-label="Editar">
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                  }
+                  @if (cfg.conEstado) {
+                    <button
+                      mat-icon-button
+                      (click)="cambiarEstado(fila)"
+                      [matTooltip]="fila['activo'] ? 'Desactivar' : 'Activar'"
+                      [attr.aria-label]="fila['activo'] ? 'Desactivar' : 'Activar'"
+                    >
+                      <mat-icon>{{ fila['activo'] ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                    </button>
+                  }
+                  @for (a of cfg.acciones ?? []; track a.ruta) {
+                    @if (accionVisible(a, fila)) {
+                      <button
+                        mat-icon-button
+                        (click)="ejecutarAccion(a, fila)"
+                        [matTooltip]="a.etiqueta"
+                        [attr.aria-label]="a.etiqueta"
+                      >
+                        <mat-icon>{{ a.icono }}</mat-icon>
+                      </button>
+                    }
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td class="vacio" [attr.colspan]="cfg.columnas.length + 1">
+                {{ cargando() ? 'Cargando...' : 'No hay registros que coincidan.' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="pagina()"
+      [pageSize]="tamano()"
+      [pageSizeOptions]="[5, 10, 25, 50]"
+      (page)="cambiarPagina($event)"
+      showFirstLastButtons
+    />
+  </div>
+</div>

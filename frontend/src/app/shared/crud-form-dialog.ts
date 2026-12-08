@@ -1,0 +1,197 @@
+import { Component, inject, signal } from '@angular/core';
+import {
+  AbstractControl,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidationErrors,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { CampoDef, CrudConfig, Fila } from '../core/crud';
+import { CrudService } from '../core/crud.service';
+import { mensajeError } from '../core/http-error';
+
+export interface CrudFormData {
+  cfg: CrudConfig;
+  /** null = crear un registro nuevo. */
+  fila: Fila | null;
+}
+
+function mayorQue(limite: number): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const v = control.value;
+    if (v === '' || v === null || v === undefined) {
+      return null;
+    }
+    return Number(v) > limite ? null : { mayorQue: true };
+  };
+}
+
+/** Formulario de crear/editar construido a partir de la lista de campos de la configuración. */
+@Component({
+  selector: 'app-crud-form-dialog',
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+    MatButtonModule,
+    MatProgressBarModule,
+  ],
+  template: `
+    <h2 mat-dialog-title>{{ data.fila ? 'Editar' : 'Nuevo registro' }}: {{ cfg.titulo }}</h2>
+    @if (guardando()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+    <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      <mat-dialog-content class="contenido">
+        @if (error()) {
+          <div class="mensaje-error" role="alert">{{ error() }}</div>
+        }
+
+        @for (c of cfg.campos; track c.clave) {
+          <mat-form-field appearance="outline" [floatLabel]="c.tipo === 'fecha' ? 'always' : 'auto'">
+            <mat-label>{{ c.etiqueta }}{{ c.requerido ? ' *' : '' }}</mat-label>
+            @switch (c.tipo) {
+              @case ('textarea') {
+                <textarea matInput rows="2" [formControlName]="c.clave"></textarea>
+              }
+              @case ('numero') {
+                <input matInput type="number" step="1" [formControlName]="c.clave" />
+              }
+              @case ('decimal') {
+                <input matInput type="number" step="0.01" [formControlName]="c.clave" />
+              }
+              @case ('fecha') {
+                <input matInput type="date" [formControlName]="c.clave" />
+              }
+              @case ('opcion') {
+                <mat-select [formControlName]="c.clave">
+                  @if (!c.requerido) {
+                    <mat-option value="">Sin especificar</mat-option>
+                  }
+                  @for (o of c.opciones ?? []; track o.valor) {
+                    <mat-option [value]="o.valor">{{ o.etiqueta }}</mat-option>
+                  }
+                </mat-select>
+              }
+              @default {
+                <input matInput type="text" [formControlName]="c.clave" autocomplete="off" />
+              }
+            }
+            @if (c.ayuda) {
+              <mat-hint>{{ c.ayuda }}</mat-hint>
+            }
+            <mat-error>{{ mensajeCampo(c) }}</mat-error>
+          </mat-form-field>
+        }
+      </mat-dialog-content>
+
+      <mat-dialog-actions align="end">
+        <button mat-button type="button" [mat-dialog-close]="false">Cancelar</button>
+        <button mat-flat-button type="submit" [disabled]="guardando()">Guardar</button>
+      </mat-dialog-actions>
+    </form>
+  `,
+  styles: `
+    .contenido { display: flex; flex-direction: column; min-width: min(460px, 80vw); padding-top: 8px; }
+  `,
+})
+export class CrudFormDialog {
+  private readonly api = inject(CrudService);
+  private readonly ref = inject(MatDialogRef<CrudFormDialog, boolean>);
+  readonly data = inject<CrudFormData>(MAT_DIALOG_DATA);
+
+  readonly cfg = this.data.cfg;
+  readonly guardando = signal(false);
+  readonly error = signal('');
+  readonly form: FormGroup = this.crearFormulario();
+
+  private crearFormulario(): FormGroup {
+    const controles: Record<string, FormControl> = {};
+    for (const c of this.cfg.campos) {
+      const validadores: ValidatorFn[] = [];
+      if (c.requerido) {
+        validadores.push(Validators.required);
+      }
+      if (c.max) {
+        validadores.push(Validators.maxLength(c.max));
+      }
+      if (c.min !== undefined) {
+        validadores.push(Validators.min(c.min));
+      }
+      if (c.mayorQue !== undefined) {
+        validadores.push(mayorQue(c.mayorQue));
+      }
+      if (c.email) {
+        validadores.push(Validators.email);
+      }
+      const inicial = this.data.fila?.[c.clave];
+      controles[c.clave] = new FormControl(inicial ?? '', validadores);
+    }
+    return new FormGroup(controles);
+  }
+
+  mensajeCampo(c: CampoDef): string {
+    const e = this.form.get(c.clave)?.errors;
+    if (!e) {
+      return '';
+    }
+    if (e['required']) {
+      return 'Este campo es obligatorio';
+    }
+    if (e['maxlength']) {
+      return `Máximo ${c.max} caracteres`;
+    }
+    if (e['email']) {
+      return 'El correo no tiene un formato válido';
+    }
+    if (e['min']) {
+      return `Debe ser mayor o igual a ${c.min}`;
+    }
+    if (e['mayorQue']) {
+      return `Debe ser mayor que ${c.mayorQue}`;
+    }
+    return 'El valor no es válido';
+  }
+
+  guardar(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const datos: Fila = {};
+    for (const c of this.cfg.campos) {
+      const v = this.form.get(c.clave)?.value;
+      if (v === '' || v === null || v === undefined) {
+        datos[c.clave] = null;
+      } else if (c.tipo === 'numero' || c.tipo === 'decimal') {
+        datos[c.clave] = Number(v);
+      } else {
+        datos[c.clave] = typeof v === 'string' ? v.trim() : v;
+      }
+    }
+
+    this.guardando.set(true);
+    this.error.set('');
+    const peticion = this.data.fila
+      ? this.api.actualizar(this.cfg.ruta, this.data.fila['id'], datos)
+      : this.api.crear(this.cfg.ruta, datos);
+
+    peticion.subscribe({
+      next: () => this.ref.close(true),
+      error: (err) => {
+        this.error.set(mensajeError(err));
+        this.guardando.set(false);
+      },
+    });
+  }
+}

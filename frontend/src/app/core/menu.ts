@@ -1,4 +1,5 @@
 import { Rol } from './models';
+import { CATALOGOS } from '../pages/catalogos/configs';
 
 export interface MenuItem {
   label: string;
@@ -12,4 +13,6 @@ export interface MenuItem {
 export const MENU: MenuItem[] = [
   { label: 'Inicio', icon: 'home', route: '/inicio' },
   { label: 'Usuarios', icon: 'group', route: '/usuarios', roles: ['SUPER_ADMIN', 'ADMIN'] },
+
+  ...CATALOGOS.map((c) => ({ label: c.titulo, icon: c.icono, route: '/' + c.ruta, roles: c.rolesVer })),
 ];

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, roleGuard } from './core/auth.guard';
+import { CATALOGOS } from './pages/catalogos/configs';
 
 export const routes: Routes = [
   // ---- Públicas ----
@@ -32,6 +33,13 @@ export const routes: Routes = [
         data: { roles: ['SUPER_ADMIN', 'ADMIN'] },
         loadComponent: () => import('./pages/usuarios/usuarios').then((m) => m.Usuarios),
       },
+      // Catálogos (CU-06, 07, 10, 11, 14): una sola pantalla genérica, configurada en pages/catalogos/configs.ts
+      ...CATALOGOS.map((cfg) => ({
+        path: cfg.ruta,
+        canActivate: [roleGuard],
+        data: { roles: cfg.rolesVer, config: cfg },
+        loadComponent: () => import('./shared/crud-page').then((m) => m.CrudPage),
+      })),
       {
         path: 'sin-acceso',
         loadComponent: () => import('./pages/forbidden/forbidden').then((m) => m.Forbidden),
