@@ -9,7 +9,6 @@ colegio/
 └── frontend/             Angular 20 + Angular Material
 ```
 
-## Qué incluye este avance (Día 1)
 
 - Esquema MySQL completo: usuarios, empleados, años lectivos, estructura académica, estudiantes, pagos, notas, biblioteca.
 - CU-01 Iniciar sesión (JWT + BCrypt), CU-02 Recuperar contraseña (token de un solo uso, 30 min), CU-03 Cerrar sesión.
