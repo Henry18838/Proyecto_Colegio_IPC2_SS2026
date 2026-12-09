@@ -19,7 +19,8 @@ import java.util.Map;
  * POST /api/x                          crear
  * PUT /api/x/{id}                      modificar
  * PUT /api/x/{id}/estado {"activo":..} activar o desactivar
- * Los registros no se eliminan.
+ * DELETE /api/x/{id}                  solo tablas de relación (quitable)
+ * Los demás registros no se eliminan.
  */
 public abstract class CrudServlet extends BaseServlet {
 
@@ -115,7 +116,22 @@ public abstract class CrudServlet extends BaseServlet {
 
     @Override
     protected void doDelete(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        throw new ApiException(405, "Los registros no se eliminan; desactívalos para conservar el historial");
+        // Solo las tablas de relación (currículo, asignaciones) permiten quitar filas; el resto da 405.
+        if (!def().quitable) {
+            throw new ApiException(405, "Los registros no se eliminan; desactívalos para conservar el historial");
+        }
+        String[] seg = segmentos(req);
+        if (seg.length != 1) {
+            throw ApiException.notFound("Ruta no encontrada");
+        }
+        try {
+            servicio.quitar(idDe(seg[0]));
+            escribirJson(resp, 200, mensaje("Registro quitado"));
+        } catch (SQLIntegrityConstraintViolationException e) {
+            throw ApiException.conflict("No se puede quitar: ya tiene información registrada que depende de él");
+        } catch (SQLException e) {
+            throw traducir(e);
+        }
     }
 
     /** Convierte errores de integridad de MySQL en un mensaje claro; el resto es error interno. */

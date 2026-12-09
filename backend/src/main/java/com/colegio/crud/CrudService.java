@@ -59,8 +59,23 @@ public class CrudService {
             throw ApiException.notFound("Ruta no encontrada");
         }
         obtener(id);
+        if (def.hookEstado != null) {
+            def.hookEstado.validar(id, activo);
+        }
         dao.setActivo(id, activo);
         return dao.find(id);
+    }
+
+    /** Quita una fila de una tabla de relación (currículo, asignaciones). El resto de entidades no se eliminan. */
+    public void quitar(long id) throws SQLException {
+        if (!def.quitable) {
+            throw new ApiException(405, "Los registros no se eliminan; desactívalos para conservar el historial");
+        }
+        obtener(id);
+        if (def.hookQuitar != null) {
+            def.hookQuitar.validar(id);
+        }
+        dao.delete(id);
     }
 
     // ---------------- validación ----------------

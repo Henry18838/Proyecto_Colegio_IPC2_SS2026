@@ -3,6 +3,7 @@ package com.colegio.servlet;
 import com.colegio.crud.CrudServlet;
 import com.colegio.crud.EntityDef;
 import com.colegio.crud.Entities;
+import com.colegio.crud.Estructura;
 import com.colegio.util.ApiException;
 import com.colegio.util.Db;
 
@@ -19,6 +20,7 @@ import java.sql.SQLException;
  * CU-07 Gestionar años lectivos: /api/anios-lectivos
  * Además del CRUD genérico: PUT /api/anios-lectivos/{id}/activar deja activo solo ese año
  * y cierra el anterior (sus notas ya no se pueden modificar).
+ * PUT /api/anios-lectivos/{id}/generar-estructura crea los grados y secciones desde la plantilla (CU-08).
  */
 @WebServlet("/api/anios-lectivos/*")
 public class AnioLectivoServlet extends CrudServlet {
@@ -31,12 +33,16 @@ public class AnioLectivoServlet extends CrudServlet {
     @Override
     protected boolean accionPut(long id, String accion, HttpServletRequest req, HttpServletResponse resp)
             throws IOException, SQLException {
-        if (!"activar".equals(accion)) {
-            return false;
+        if ("activar".equals(accion)) {
+            activar(id);
+            escribirJson(resp, 200, servicio().obtener(id));
+            return true;
         }
-        activar(id);
-        escribirJson(resp, 200, servicio().obtener(id));
-        return true;
+        if ("generar-estructura".equals(accion)) {
+            escribirJson(resp, 200, mensaje(Estructura.generarDesdePlantilla(id)));
+            return true;
+        }
+        return false;
     }
 
     private void activar(long id) throws SQLException {

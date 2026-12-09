@@ -2,6 +2,7 @@ package com.colegio.crud;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -16,10 +17,22 @@ public class EntityDef {
         void validar(Map<String, Object> datos, Long id) throws SQLException;
     }
 
+    /** Regla que se ejecuta antes de activar o desactivar un registro. */
+    public interface HookEstado {
+        void validar(long id, boolean activo) throws SQLException;
+    }
+
+    /** Regla que se ejecuta antes de quitar un registro de una tabla de relación. */
+    public interface HookQuitar {
+        void validar(long id) throws SQLException;
+    }
+
     public final String tabla;
     public final List<Col> columnas = new ArrayList<>();
     public final List<String> filtros = new ArrayList<>();
     public final List<String> aliasExtra = new ArrayList<>();
+    /** Filtros cuya condición es una expresión SQL propia (clave JSON -> condición con un ?). */
+    public final Map<String, String> filtrosSql = new LinkedHashMap<>();
 
     public String columnaActivo;
     public String[] rolesLectura = new String[0];
@@ -28,6 +41,10 @@ public class EntityDef {
     public String joins = "";
     public String orden = "t.id DESC";
     public Hook hook;
+    public HookEstado hookEstado;
+    public HookQuitar hookQuitar;
+    /** true solo en tablas de relación (currículo, asignaciones): permite quitar la fila. */
+    public boolean quitable;
 
     public EntityDef(String tabla) {
         this.tabla = tabla;
@@ -61,6 +78,25 @@ public class EntityDef {
     /** Roles que pueden crear, modificar y cambiar estado. */
     public EntityDef escriben(String... roles) {
         this.rolesEscritura = roles;
+        return this;
+    }
+
+    /** Filtro con condición SQL propia, por ejemplo "t.grado_id = (SELECT ... WHERE id = ?)". */
+    public EntityDef filtroSql(String clave, String condicion) {
+        filtros.add(clave);
+        filtrosSql.put(clave, condicion);
+        return this;
+    }
+
+    public EntityDef hookEstado(HookEstado h) {
+        this.hookEstado = h;
+        return this;
+    }
+
+    /** Permite quitar filas (DELETE). Solo para tablas de relación sin historial propio. */
+    public EntityDef quitable(HookQuitar h) {
+        this.quitable = true;
+        this.hookQuitar = h;
         return this;
     }
 

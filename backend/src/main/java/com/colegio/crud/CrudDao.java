@@ -113,6 +113,14 @@ public class CrudDao {
             }
         }
         for (Map.Entry<String, String> f : filtros.entrySet()) {
+            String condicion = def.filtrosSql.get(f.getKey());
+            if (condicion != null) {
+                if (f.getValue() != null && !f.getValue().isEmpty()) {
+                    where.append(" AND ").append(condicion);
+                    params.add(f.getValue());
+                }
+                continue;
+            }
             Col c = def.buscarPorJson(f.getKey());
             if (c == null || f.getValue() == null || f.getValue().isEmpty()) {
                 continue;
@@ -221,6 +229,14 @@ public class CrudDao {
         try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setBoolean(1, activo);
             ps.setLong(2, id);
+            ps.executeUpdate();
+        }
+    }
+
+    public void delete(long id) throws SQLException {
+        try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(
+                "DELETE FROM " + def.tabla + " WHERE id = ?")) {
+            ps.setLong(1, id);
             ps.executeUpdate();
         }
     }
