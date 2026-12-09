@@ -26,7 +26,7 @@
         <mat-label>{{ f.etiqueta }}</mat-label>
         <mat-select [formControl]="filtrosCtl[f.clave]" (selectionChange)="filtrar()">
           <mat-option value="">Todos</mat-option>
-          @for (o of f.opciones; track o.valor) {
+          @for (o of opcionesDe(f); track o.valor) {
             <mat-option [value]="o.valor">{{ o.etiqueta }}</mat-option>
           }
         </mat-select>
@@ -94,6 +94,11 @@
                       [attr.aria-label]="fila['activo'] ? 'Desactivar' : 'Activar'"
                     >
                       <mat-icon>{{ fila['activo'] ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                    </button>
+                  }
+                  @if (cfg.quitar) {
+                    <button mat-icon-button (click)="quitarFila(fila)" matTooltip="Quitar" aria-label="Quitar">
+                      <mat-icon>delete_outline</mat-icon>
                     </button>
                   }
                   @for (a of cfg.acciones ?? []; track a.ruta) {

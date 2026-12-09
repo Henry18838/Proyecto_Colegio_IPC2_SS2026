@@ -9,14 +9,15 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { CampoDef, CrudConfig, Fila } from '../core/crud';
+import { CampoDef, CrudConfig, Fila, Opcion } from '../core/crud';
 import { CrudService } from '../core/crud.service';
 import { mensajeError } from '../core/http-error';
+import { ConfirmDialog } from './confirm-dialog';
 
 export interface CrudFormData {
   cfg: CrudConfig;
@@ -73,6 +74,16 @@ function mayorQue(limite: number): ValidatorFn {
               @case ('fecha') {
                 <input matInput type="date" [formControlName]="c.clave" />
               }
+              @case ('seleccion') {
+                <mat-select [formControlName]="c.clave">
+                  @if (!c.requerido) {
+                    <mat-option value="">Sin especificar</mat-option>
+                  }
+                  @for (o of opcionesDe(c); track o.valor) {
+                    <mat-option [value]="o.valor">{{ o.etiqueta }}</mat-option>
+                  }
+                </mat-select>
+              }
               @case ('opcion') {
                 <mat-select [formControlName]="c.clave">
                   @if (!c.requerido) {
@@ -108,12 +119,59 @@ function mayorQue(limite: number): ValidatorFn {
 export class CrudFormDialog {
   private readonly api = inject(CrudService);
   private readonly ref = inject(MatDialogRef<CrudFormDialog, boolean>);
+  private readonly dialog = inject(MatDialog);
   readonly data = inject<CrudFormData>(MAT_DIALOG_DATA);
 
   readonly cfg = this.data.cfg;
   readonly guardando = signal(false);
   readonly error = signal('');
   readonly form: FormGroup = this.crearFormulario();
+  /** Opciones de las listas que vienen de la API, por clave de campo. */
+  readonly opcionesApi = signal<Record<string, Opcion[]>>({});
+
+  constructor() {
+    for (const c of this.cfg.campos) {
+      if (c.tipo !== 'seleccion' || !c.fuente) {
+        continue;
+      }
+      if (this.data.fila && c.soloAlCrear) {
+        this.form.get(c.clave)?.disable();
+      }
+      const dep = c.fuente.dependeDe;
+      if (!dep) {
+        this.cargarOpciones(c);
+        continue;
+      }
+      // Lista dependiente: se recarga cada vez que cambia el campo del que depende.
+      const origen = this.form.get(dep.campo);
+      this.cargarOpciones(c);
+      origen?.valueChanges.subscribe(() => {
+        this.form.get(c.clave)?.setValue('');
+        this.cargarOpciones(c);
+      });
+    }
+  }
+
+  private cargarOpciones(c: CampoDef): void {
+    const fuente = c.fuente!;
+    const extra: Record<string, string> = {};
+    if (fuente.dependeDe) {
+      const valor = this.form.get(fuente.dependeDe.campo)?.value;
+      if (valor === '' || valor === null || valor === undefined) {
+        this.opcionesApi.update((o) => ({ ...o, [c.clave]: [] }));
+        return;
+      }
+      extra[fuente.dependeDe.param] = String(valor);
+    }
+    this.api.opciones(fuente, extra).subscribe({
+      next: (ops) => this.opcionesApi.update((o) => ({ ...o, [c.clave]: ops })),
+      error: (err) => this.error.set(mensajeError(err)),
+    });
+  }
+
+  opcionesDe(c: CampoDef): Opcion[] {
+    return this.opcionesApi()[c.clave] ?? c.opciones ?? [];
+  }
 
   private crearFormulario(): FormGroup {
     const controles: Record<string, FormControl> = {};
@@ -180,6 +238,23 @@ export class CrudFormDialog {
       }
     }
 
+    if (this.data.fila && this.cfg.confirmarEdicion) {
+      this.dialog
+        .open(ConfirmDialog, {
+          data: { titulo: 'Confirmar cambio', mensaje: this.cfg.confirmarEdicion, confirmar: 'Reemplazar' },
+        })
+        .afterClosed()
+        .subscribe((ok) => {
+          if (ok) {
+            this.enviar(datos);
+          }
+        });
+      return;
+    }
+    this.enviar(datos);
+  }
+
+  private enviar(datos: Fila): void {
     this.guardando.set(true);
     this.error.set('');
     const peticion = this.data.fila

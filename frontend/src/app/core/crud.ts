@@ -5,11 +5,27 @@ import { Rol } from './models';
 export type Fila = Record<string, any>;
 
 export interface Opcion {
-  valor: string;
+  valor: string | number;
   etiqueta: string;
 }
 
-export type TipoCampo = 'texto' | 'textarea' | 'numero' | 'decimal' | 'fecha' | 'opcion';
+/**
+ * De dónde salen las opciones de una lista desplegable cuando vienen de la API
+ * (por ejemplo, los grados o los maestros): se piden a GET /api/{ruta}.
+ */
+export interface FuenteOpciones {
+  ruta: string;
+  /** Clave del registro que se guarda como valor. Por defecto 'id'. */
+  valor?: string;
+  /** Claves cuyos valores se unen para formar el texto visible. */
+  etiquetas: string[];
+  /** Filtros fijos de la consulta (por ejemplo, { puesto: 'MAESTRO' }). */
+  filtros?: Record<string, string>;
+  /** Si las opciones dependen de otro campo del formulario: su valor viaja como parámetro. */
+  dependeDe?: { campo: string; param: string };
+}
+
+export type TipoCampo = 'texto' | 'textarea' | 'numero' | 'decimal' | 'fecha' | 'opcion' | 'seleccion';
 
 /** Un campo del formulario de crear/editar. */
 export interface CampoDef {
@@ -23,6 +39,10 @@ export interface CampoDef {
   email?: boolean;
   ayuda?: string;
   opciones?: Opcion[];
+  /** Para tipo 'seleccion': opciones que vienen de la API. */
+  fuente?: FuenteOpciones;
+  /** El campo se puede elegir al crear, pero no cambia al editar. */
+  soloAlCrear?: boolean;
 }
 
 export type TipoColumna = 'texto' | 'fecha' | 'moneda' | 'opcion' | 'booleano' | 'estado';
@@ -49,7 +69,8 @@ export interface AccionDef {
 export interface FiltroDef {
   clave: string;
   etiqueta: string;
-  opciones: Opcion[];
+  opciones?: Opcion[];
+  fuente?: FuenteOpciones;
 }
 
 /** Configuración de una pantalla de catálogo: con esto la página genérica se arma sola. */
@@ -71,4 +92,10 @@ export interface CrudConfig {
   filtros?: FiltroDef[];
   acciones?: AccionDef[];
   editable?: (fila: Fila) => boolean;
+  /** true si las filas no se editan, solo se agregan y se quitan (currículo). */
+  sinEdicion?: boolean;
+  /** Tablas de relación: permite quitar una fila (DELETE) tras confirmar. */
+  quitar?: { confirmar: string };
+  /** Si se indica, al guardar una edición se pide confirmar con este mensaje (reemplazo de maestro). */
+  confirmarEdicion?: string;
 }

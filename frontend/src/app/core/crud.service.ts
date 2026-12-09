@@ -1,8 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { API_URL } from './config';
-import { Fila } from './crud';
+import { Fila, FuenteOpciones, Opcion } from './crud';
 import { Page } from './models';
 
 export interface FiltroCrud {
@@ -48,5 +48,30 @@ export class CrudService {
 
   accion(ruta: string, id: number, accion: string): Observable<Fila> {
     return this.http.put<Fila>(`${API_URL}/${ruta}/${id}/${accion}`, {});
+  }
+
+  quitar(ruta: string, id: number): Observable<unknown> {
+    return this.http.delete(`${API_URL}/${ruta}/${id}`);
+  }
+
+  /** Opciones para una lista desplegable: pide los registros activos y arma valor y etiqueta. */
+  opciones(fuente: FuenteOpciones, extra: Record<string, string> = {}): Observable<Opcion[]> {
+    const clave = fuente.valor ?? 'id';
+    return this.listar(fuente.ruta, {
+      page: 0,
+      size: 100,
+      activo: true,
+      filtros: { ...(fuente.filtros ?? {}), ...extra },
+    }).pipe(
+      map((p) =>
+        p.items.map((f) => ({
+          valor: f[clave],
+          etiqueta: fuente.etiquetas
+            .map((k) => f[k])
+            .filter((v) => v !== null && v !== undefined && v !== '')
+            .join(' · '),
+        })),
+      ),
+    );
   }
 }

@@ -1,4 +1,4 @@
-import { CrudConfig, Opcion } from '../../core/crud';
+import { CrudConfig, FuenteOpciones, Opcion } from '../../core/crud';
 
 const PUESTOS: Opcion[] = [
   { valor: 'MAESTRO', etiqueta: 'Maestro' },
@@ -78,6 +78,14 @@ export const ANIOS_LECTIVOS: CrudConfig = {
       confirmar: 'Al activar este año se cierra el año activo anterior y sus notas ya no se podrán modificar.',
       mostrarSi: (f) => !f['activo'] && !f['cerrado'],
     },
+    {
+      etiqueta: 'Generar estructura desde la plantilla',
+      icono: 'account_tree',
+      ruta: 'generar-estructura',
+      confirmar:
+        'Se crearán los grados y secciones de este año a partir de la plantilla de grados por defecto. Los que ya existan no se tocan.',
+      mostrarSi: (f) => !f['cerrado'],
+    },
   ],
   editable: (f) => !f['cerrado'],
 };
@@ -153,5 +161,234 @@ export const ACTIVIDADES: CrudConfig = {
   ],
 };
 
+// ---------------------------------------------------------------------
+// Lote B: estructura académica
+// ---------------------------------------------------------------------
+
+/** Listas desplegables que se llenan desde la API. */
+const NIVELES: FuenteOpciones = { ruta: 'niveles', etiquetas: ['nombre'] };
+const ANIOS_ABIERTOS: FuenteOpciones = {
+  ruta: 'anios-lectivos',
+  etiquetas: ['nombre'],
+  filtros: { cerrado: 'false' },
+};
+const ANIOS: FuenteOpciones = { ruta: 'anios-lectivos', etiquetas: ['nombre'] };
+const CARRERAS_ACTIVAS: FuenteOpciones = { ruta: 'carreras', etiquetas: ['nombre'] };
+const GRADOS: FuenteOpciones = {
+  ruta: 'grados',
+  etiquetas: ['nombre', 'carreraNombre', 'nivelNombre', 'anioNombre'],
+};
+const CURSOS_ACTIVOS: FuenteOpciones = { ruta: 'cursos', etiquetas: ['codigo', 'nombre'] };
+
+/** CU-08 Configurar grados por defecto (solo Super Admin). */
+export const PLANTILLA_GRADOS: CrudConfig = {
+  titulo: 'Grados por defecto',
+  subtitulo:
+    'Plantilla que sirve de base para cada año nuevo. Un grado sin currículo no se podrá usar hasta definirlo',
+  ruta: 'plantilla-grados',
+  icono: 'view_list',
+  botonNuevo: 'Nuevo grado de plantilla',
+  rolesVer: ['SUPER_ADMIN'],
+  puedeEscribir: ['SUPER_ADMIN'],
+  busqueda: true,
+  conEstado: true,
+  filtros: [{ clave: 'nivelId', etiqueta: 'Nivel', fuente: NIVELES }],
+  columnas: [
+    { clave: 'nivelNombre', titulo: 'Nivel' },
+    { clave: 'nombre', titulo: 'Grado' },
+    { clave: 'numSecciones', titulo: 'Secciones' },
+    { clave: 'cupoDefault', titulo: 'Cupo por sección' },
+    { clave: 'activo', titulo: 'Estado', tipo: 'estado' },
+  ],
+  campos: [
+    { clave: 'nivelId', etiqueta: 'Nivel', tipo: 'seleccion', requerido: true, fuente: NIVELES },
+    { clave: 'nombre', etiqueta: 'Nombre del grado', tipo: 'texto', requerido: true, max: 60 },
+    {
+      clave: 'numSecciones',
+      etiqueta: 'Número de secciones',
+      tipo: 'numero',
+      requerido: true,
+      min: 1,
+      ayuda: 'Se crean con letras: A, B, C...',
+    },
+    { clave: 'cupoDefault', etiqueta: 'Cupo por sección', tipo: 'numero', requerido: true, min: 1 },
+  ],
+};
+
+/** CU-09 Gestionar grados (Nivel → Grado → Sección). */
+export const GRADOS_CFG: CrudConfig = {
+  titulo: 'Grados',
+  subtitulo: 'Grados de cada año lectivo. En Diversificado llevan carrera',
+  ruta: 'grados',
+  icono: 'school',
+  botonNuevo: 'Nuevo grado',
+  rolesVer: ['SUPER_ADMIN', 'ADMIN'],
+  puedeEscribir: ['SUPER_ADMIN', 'ADMIN'],
+  busqueda: true,
+  conEstado: true,
+  filtros: [
+    { clave: 'anioLectivoId', etiqueta: 'Año lectivo', fuente: ANIOS },
+    { clave: 'nivelId', etiqueta: 'Nivel', fuente: NIVELES },
+  ],
+  columnas: [
+    { clave: 'anioNombre', titulo: 'Año' },
+    { clave: 'nivelNombre', titulo: 'Nivel' },
+    { clave: 'nombre', titulo: 'Grado' },
+    { clave: 'carreraNombre', titulo: 'Carrera' },
+    { clave: 'totalSecciones', titulo: 'Secciones' },
+    { clave: 'totalCursos', titulo: 'Cursos' },
+    {
+      clave: 'habilitado',
+      titulo: 'Inscripciones',
+      tipo: 'booleano',
+      etiquetaSi: 'Habilitado',
+      etiquetaNo: 'Sin currículo',
+    },
+    { clave: 'activo', titulo: 'Estado', tipo: 'estado' },
+  ],
+  campos: [
+    { clave: 'anioLectivoId', etiqueta: 'Año lectivo', tipo: 'seleccion', requerido: true, soloAlCrear: true, fuente: ANIOS_ABIERTOS },
+    { clave: 'nivelId', etiqueta: 'Nivel', tipo: 'seleccion', requerido: true, soloAlCrear: true, fuente: NIVELES },
+    {
+      clave: 'carreraId',
+      etiqueta: 'Carrera',
+      tipo: 'seleccion',
+      fuente: CARRERAS_ACTIVAS,
+      ayuda: 'Solo para grados de Diversificado',
+    },
+    { clave: 'nombre', etiqueta: 'Nombre del grado', tipo: 'texto', requerido: true, max: 60 },
+    { clave: 'cuotaInscripcion', etiqueta: 'Cuota de inscripción (Q)', tipo: 'decimal', requerido: true, min: 0 },
+    { clave: 'cuotaMensual', etiqueta: 'Cuota mensual (Q)', tipo: 'decimal', requerido: true, min: 0 },
+  ],
+};
+
+/** CU-09 Gestionar secciones de un grado. */
+export const SECCIONES: CrudConfig = {
+  titulo: 'Secciones',
+  subtitulo: 'Secciones de cada grado con su cupo máximo',
+  ruta: 'secciones',
+  icono: 'groups',
+  botonNuevo: 'Nueva sección',
+  rolesVer: ['SUPER_ADMIN', 'ADMIN'],
+  puedeEscribir: ['SUPER_ADMIN', 'ADMIN'],
+  busqueda: true,
+  conEstado: true,
+  filtros: [{ clave: 'gradoId', etiqueta: 'Grado', fuente: GRADOS }],
+  columnas: [
+    { clave: 'anioNombre', titulo: 'Año' },
+    { clave: 'nivelNombre', titulo: 'Nivel' },
+    { clave: 'gradoNombre', titulo: 'Grado' },
+    { clave: 'carreraNombre', titulo: 'Carrera' },
+    { clave: 'nombre', titulo: 'Sección' },
+    { clave: 'cupoMaximo', titulo: 'Cupo' },
+    { clave: 'inscritos', titulo: 'Inscritos' },
+    { clave: 'activo', titulo: 'Estado', tipo: 'estado' },
+  ],
+  campos: [
+    { clave: 'gradoId', etiqueta: 'Grado', tipo: 'seleccion', requerido: true, soloAlCrear: true, fuente: GRADOS },
+    { clave: 'nombre', etiqueta: 'Nombre de la sección', tipo: 'texto', requerido: true, max: 20, ayuda: 'Ejemplo: A' },
+    { clave: 'cupoMaximo', etiqueta: 'Cupo máximo', tipo: 'numero', requerido: true, min: 1 },
+  ],
+};
+
+/** CU-12 Gestionar currículo de grado: se agregan y se quitan cursos. */
+export const CURRICULO: CrudConfig = {
+  titulo: 'Currículo de grado',
+  subtitulo: 'Cursos que imparte cada grado. Un grado con al menos un curso queda habilitado',
+  ruta: 'curriculo',
+  icono: 'library_books',
+  botonNuevo: 'Agregar curso a un grado',
+  rolesVer: ['SUPER_ADMIN', 'ADMIN'],
+  puedeEscribir: ['SUPER_ADMIN', 'ADMIN'],
+  busqueda: false,
+  conEstado: false,
+  sinEdicion: true,
+  quitar: { confirmar: '¿Quitar este curso del currículo del grado?' },
+  filtros: [{ clave: 'gradoId', etiqueta: 'Grado', fuente: GRADOS }],
+  columnas: [
+    { clave: 'anioNombre', titulo: 'Año' },
+    { clave: 'nivelNombre', titulo: 'Nivel' },
+    { clave: 'gradoNombre', titulo: 'Grado' },
+    { clave: 'cursoCodigo', titulo: 'Código' },
+    { clave: 'cursoNombre', titulo: 'Curso' },
+  ],
+  campos: [
+    { clave: 'gradoId', etiqueta: 'Grado', tipo: 'seleccion', requerido: true, fuente: GRADOS },
+    { clave: 'cursoId', etiqueta: 'Curso', tipo: 'seleccion', requerido: true, fuente: CURSOS_ACTIVOS },
+  ],
+};
+
+/** CU-13 Asignar maestros a cursos y secciones del año activo. */
+export const ASIGNACIONES: CrudConfig = {
+  titulo: 'Maestros por curso',
+  subtitulo: 'Cada maestro queda limitado a los cursos y secciones que se le asignan en el año activo',
+  ruta: 'asignaciones',
+  icono: 'assignment_ind',
+  botonNuevo: 'Nueva asignación',
+  rolesVer: ['SUPER_ADMIN', 'ADMIN'],
+  puedeEscribir: ['SUPER_ADMIN', 'ADMIN'],
+  busqueda: false,
+  conEstado: false,
+  quitar: { confirmar: '¿Quitar la asignación de este maestro?' },
+  confirmarEdicion: 'Se reemplazará al maestro actual de este curso en la sección. ¿Continuar?',
+  filtros: [{ clave: 'gradoId', etiqueta: 'Grado', fuente: GRADOS }],
+  columnas: [
+    { clave: 'anioNombre', titulo: 'Año' },
+    { clave: 'nivelNombre', titulo: 'Nivel' },
+    { clave: 'gradoNombre', titulo: 'Grado' },
+    { clave: 'seccionNombre', titulo: 'Sección' },
+    { clave: 'cursoNombre', titulo: 'Curso' },
+    { clave: 'maestroNombre', titulo: 'Maestro' },
+  ],
+  campos: [
+    {
+      clave: 'seccionId',
+      etiqueta: 'Sección',
+      tipo: 'seleccion',
+      requerido: true,
+      soloAlCrear: true,
+      fuente: {
+        ruta: 'secciones',
+        etiquetas: ['nombre', 'gradoNombre', 'carreraNombre', 'nivelNombre'],
+        filtros: { anioActivo: 'true' },
+      },
+      ayuda: 'Solo secciones del año lectivo activo',
+    },
+    {
+      clave: 'cursoId',
+      etiqueta: 'Curso',
+      tipo: 'seleccion',
+      requerido: true,
+      soloAlCrear: true,
+      fuente: {
+        ruta: 'curriculo',
+        valor: 'cursoId',
+        etiquetas: ['cursoCodigo', 'cursoNombre'],
+        dependeDe: { campo: 'seccionId', param: 'seccionId' },
+      },
+      ayuda: 'Cursos del currículo del grado de la sección',
+    },
+    {
+      clave: 'empleadoId',
+      etiqueta: 'Maestro',
+      tipo: 'seleccion',
+      requerido: true,
+      fuente: { ruta: 'empleados', etiquetas: ['nombres', 'apellidos'], filtros: { puesto: 'MAESTRO' } },
+      ayuda: 'Solo maestros activos',
+    },
+  ],
+};
+
 /** Todas las pantallas de catálogo: las rutas y el menú se generan a partir de esta lista. */
-export const CATALOGOS: CrudConfig[] = [EMPLEADOS, ANIOS_LECTIVOS, CARRERAS, CURSOS, ACTIVIDADES];
+export const CATALOGOS: CrudConfig[] = [
+  EMPLEADOS,
+  ANIOS_LECTIVOS,
+  CARRERAS,
+  CURSOS,
+  ACTIVIDADES,
+  PLANTILLA_GRADOS,
+  GRADOS_CFG,
+  SECCIONES,
+  CURRICULO,
+  ASIGNACIONES,
+];

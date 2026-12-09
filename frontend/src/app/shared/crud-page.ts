@@ -14,7 +14,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { AuthService } from '../core/auth.service';
-import { AccionDef, ColumnaDef, CrudConfig, Fila } from '../core/crud';
+import { AccionDef, ColumnaDef, CrudConfig, FiltroDef, Fila, Opcion } from '../core/crud';
 import { CrudService } from '../core/crud.service';
 import { mensajeError } from '../core/http-error';
 import { ConfirmDialog } from './confirm-dialog';
@@ -63,13 +63,27 @@ export class CrudPage implements OnInit {
     (this.cfg.filtros ?? []).map((f) => [f.clave, new FormControl('', { nonNullable: true })]),
   );
 
+  /** Opciones de los filtros que vienen de la API (año lectivo, nivel, grado...). */
+  readonly opcionesFiltro = signal<Record<string, Opcion[]>>({});
+
   readonly puedeEscribir = computed(() => this.auth.tieneRol(...this.cfg.puedeEscribir));
 
   ngOnInit(): void {
     this.busqueda.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.filtrar());
+    for (const f of this.cfg.filtros ?? []) {
+      if (f.fuente) {
+        this.api.opciones(f.fuente).subscribe({
+          next: (ops) => this.opcionesFiltro.update((o) => ({ ...o, [f.clave]: ops })),
+        });
+      }
+    }
     this.cargar();
+  }
+
+  opcionesDe(f: FiltroDef): Opcion[] {
+    return f.opciones ?? this.opcionesFiltro()[f.clave] ?? [];
   }
 
   filtrar(): void {
@@ -88,7 +102,7 @@ export class CrudPage implements OnInit {
     this.error.set('');
     const filtros: Record<string, string> = {};
     for (const f of this.cfg.filtros ?? []) {
-      filtros[f.clave] = this.filtrosCtl[f.clave].value;
+      filtros[f.clave] = String(this.filtrosCtl[f.clave].value ?? '');
     }
     const estado = this.filtroEstado.value;
     this.api
@@ -137,6 +151,9 @@ export class CrudPage implements OnInit {
   }
 
   puedeEditar(fila: Fila): boolean {
+    if (this.cfg.sinEdicion) {
+      return false;
+    }
     return !this.cfg.editable || this.cfg.editable(fila);
   }
 
@@ -175,7 +192,7 @@ export class CrudPage implements OnInit {
   ejecutarAccion(a: AccionDef, fila: Fila): void {
     const ejecutar = () =>
       this.api.accion(this.cfg.ruta, fila['id'], a.ruta).subscribe({
-        next: () => this.exito('Listo: ' + a.etiqueta.toLowerCase()),
+        next: (r) => this.exito(r?.['mensaje'] ?? 'Listo: ' + a.etiqueta.toLowerCase(), !!r?.['mensaje']),
         error: (err) => this.snack.open(mensajeError(err), 'Cerrar', { duration: 6000 }),
       });
     if (a.confirmar) {
@@ -185,8 +202,22 @@ export class CrudPage implements OnInit {
     }
   }
 
-  private exito(mensaje: string): void {
-    this.snack.open(mensaje, 'Cerrar', { duration: 3000 });
+  /** Quita una fila de una tabla de relación (currículo, asignaciones) tras confirmar. */
+  quitarFila(fila: Fila): void {
+    const q = this.cfg.quitar;
+    if (!q) {
+      return;
+    }
+    this.confirmar('Quitar registro', q.confirmar, 'Quitar', () =>
+      this.api.quitar(this.cfg.ruta, fila['id']).subscribe({
+        next: () => this.exito('Registro quitado'),
+        error: (err) => this.snack.open(mensajeError(err), 'Cerrar', { duration: 6000 }),
+      }),
+    );
+  }
+
+  private exito(mensaje: string, largo = false): void {
+    this.snack.open(mensaje, 'Cerrar', { duration: largo ? 10000 : 3000 });
     this.cargar();
   }
 
