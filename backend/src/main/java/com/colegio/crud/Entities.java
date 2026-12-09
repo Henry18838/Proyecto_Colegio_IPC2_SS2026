@@ -109,6 +109,7 @@ public final class Entities {
             .col(Col.decimal("cuota_mensual", "Cuota mensual").req().min(0))
             .activo("activo")
             .filtro("anioLectivoId", "nivelId", "carreraId")
+            .filtroSql("anioActivo", "al.activo = (? = 'true')")
             .extra("JOIN anios_lectivos al ON al.id = t.anio_lectivo_id", "al.nombre", "anioNombre")
             .extra("JOIN niveles nv ON nv.id = t.nivel_id", "nv.nombre", "nivelNombre")
             .extra("LEFT JOIN carreras ca ON ca.id = t.carrera_id", "ca.nombre", "carreraNombre")
@@ -178,4 +179,77 @@ public final class Entities {
             .orden("al.fecha_inicio DESC, nv.orden, g.nombre, s.nombre, cu.nombre")
             .hook(Reglas::asignacion)
             .quitable(null);
+
+    // ------------------------------------------------------------------
+    // Lote C: estudiantes, inscripciones y expediente
+    // ------------------------------------------------------------------
+
+    /** CU-15 Gestionar estudiantes. No se eliminan: cambian de estado (Activo, Inactivo, Graduado). */
+    public static final EntityDef ESTUDIANTES = new EntityDef("estudiantes")
+            .col(Col.texto("codigo", "Código", 20).req().buscar().unico())
+            .col(Col.texto("nombres", "Nombres", 80).req().buscar())
+            .col(Col.texto("apellidos", "Apellidos", 80).req().buscar())
+            .col(Col.texto("documento", "Documento", 20).buscar().unico())
+            .col(Col.fecha("fecha_nacimiento", "Fecha de nacimiento").req())
+            .col(Col.opcion("genero", "Género", "M", "F").req())
+            .col(Col.texto("direccion", "Dirección", 200))
+            .col(Col.texto("telefono", "Teléfono", 20))
+            .col(Col.texto("email", "Correo", 120).correo())
+            .col(Col.texto("tipo_sangre", "Tipo de sangre", 5))
+            .col(Col.texto("alergias", "Alergias", 200))
+            .col(Col.texto("condiciones_medicas", "Condiciones médicas", 300))
+            .col(Col.texto("contacto_emergencia", "Contacto de emergencia", 120))
+            .col(Col.texto("telefono_emergencia", "Teléfono de emergencia", 20))
+            .col(Col.largo("usuario_id", "ID de usuario").unico())
+            .col(Col.opcion("estado", "Estado", "ACTIVO", "INACTIVO", "GRADUADO").req())
+            .filtro("estado")
+            .extra(null, "(SELECT COUNT(*) FROM encargados en WHERE en.estudiante_id = t.id)", "totalEncargados")
+            .extra(null, "(SELECT CONCAT(g.nombre, ' ', s.nombre) FROM inscripciones i "
+                    + "JOIN secciones s ON s.id = i.seccion_id JOIN grados g ON g.id = s.grado_id "
+                    + "JOIN anios_lectivos a ON a.id = i.anio_lectivo_id "
+                    + "WHERE i.estudiante_id = t.id AND a.activo = TRUE LIMIT 1)", "inscripcionActual")
+            .leen(AD, SA, SEC)
+            .escriben(AD, SA, SEC)
+            .orden("t.apellidos, t.nombres")
+            .hook(Reglas::estudiante);
+
+    /** CU-15 paso 3: encargados o padres del estudiante. Se pueden quitar (no guardan historial propio). */
+    public static final EntityDef ENCARGADOS = new EntityDef("encargados")
+            .col(Col.largo("estudiante_id", "Estudiante").req())
+            .col(Col.texto("nombre", "Nombre", 120).req().buscar())
+            .col(Col.texto("parentesco", "Parentesco", 40).req())
+            .col(Col.texto("telefono", "Teléfono", 20).req())
+            .col(Col.texto("email", "Correo", 120).correo())
+            .col(Col.texto("direccion", "Dirección", 200))
+            .col(Col.booleano("principal", "Principal").req())
+            .filtro("estudianteId")
+            .leen(AD, SA, SEC)
+            .escriben(AD, SA, SEC)
+            .orden("t.principal DESC, t.nombre")
+            .hook(Reglas::encargado)
+            .quitable(null);
+
+    /**
+     * CU-16 Inscripciones. Solo se consultan por este CRUD: la inscripción se crea desde
+     * InscripcionServlet, en una transacción que verifica cupo, currículo y ciclo activo.
+     */
+    public static final EntityDef INSCRIPCIONES = new EntityDef("inscripciones")
+            .col(Col.largo("estudiante_id", "Estudiante").req())
+            .col(Col.largo("seccion_id", "Sección").req())
+            .col(Col.largo("anio_lectivo_id", "Año lectivo").req())
+            .col(Col.fecha("fecha", "Fecha").req())
+            .col(Col.largo("secretaria_id", "Registrada por").req())
+            .filtro("estudianteId", "anioLectivoId")
+            .filtroSql("gradoId", "s.grado_id = ?")
+            .extra("JOIN estudiantes e ON e.id = t.estudiante_id",
+                    "CONCAT(e.codigo, ' · ', e.nombres, ' ', e.apellidos)", "estudianteNombre")
+            .extra("JOIN secciones s ON s.id = t.seccion_id", "s.nombre", "seccionNombre")
+            .extra("JOIN grados g ON g.id = s.grado_id", "g.nombre", "gradoNombre")
+            .extra("JOIN niveles nv ON nv.id = g.nivel_id", "nv.nombre", "nivelNombre")
+            .extra("LEFT JOIN carreras ca ON ca.id = g.carrera_id", "ca.nombre", "carreraNombre")
+            .extra("JOIN anios_lectivos al ON al.id = t.anio_lectivo_id", "al.nombre", "anioNombre")
+            .extra("JOIN usuarios u ON u.id = t.secretaria_id", "u.username", "registradaPor")
+            .leen(AD, SA, SEC)
+            .escriben(SA, SEC)
+            .orden("t.fecha DESC, t.id DESC");
 }

@@ -278,4 +278,38 @@ public final class Reglas {
                     "Ese curso ya tiene maestro en la sección. Usa Editar sobre la asignación para reemplazarlo");
         }
     }
+
+    // ------------------------------------------------------------------
+    // Lote C: estudiantes
+    // ------------------------------------------------------------------
+
+    /** CU-15: fecha de nacimiento no futura, tipo de sangre válido y usuario vinculado existente. */
+    public static void estudiante(Map<String, Object> datos, Long id) throws SQLException {
+        LocalDate nacimiento = (LocalDate) datos.get("fechaNacimiento");
+        if (nacimiento.isAfter(LocalDate.now())) {
+            throw ApiException.badRequest("Fecha de nacimiento: no puede ser futura");
+        }
+        String sangre = (String) datos.get("tipoSangre");
+        if (sangre != null && !sangre.matches("^(A|B|AB|O)[+-]$")) {
+            throw ApiException.badRequest("Tipo de sangre: usa un formato como A+, O-, AB+");
+        }
+        Object usuarioId = datos.get("usuarioId");
+        if (usuarioId != null && contar("SELECT COUNT(*) FROM usuarios WHERE id = ?", usuarioId) == 0) {
+            throw ApiException.badRequest("ID de usuario: no existe un usuario con ese número");
+        }
+    }
+
+    /** CU-15 (b): el estudiante existe y solo hay un encargado principal. */
+    public static void encargado(Map<String, Object> datos, Long id) throws SQLException {
+        Object estudiante = datos.get("estudianteId");
+        if (contar("SELECT COUNT(*) FROM estudiantes WHERE id = ?", estudiante) == 0) {
+            throw ApiException.badRequest("Estudiante: no existe");
+        }
+        if (Boolean.TRUE.equals(datos.get("principal")) && contar(
+                "SELECT COUNT(*) FROM encargados WHERE estudiante_id = ? AND principal = TRUE AND id <> ?",
+                estudiante, id == null ? 0 : id) > 0) {
+            throw ApiException.conflict(
+                    "El estudiante ya tiene un encargado principal; desmárcalo en el otro antes de continuar");
+        }
+    }
 }
