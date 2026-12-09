@@ -57,19 +57,23 @@ export class CrudService {
   /** Opciones para una lista desplegable: pide los registros activos y arma valor y etiqueta. */
   opciones(fuente: FuenteOpciones, extra: Record<string, string> = {}): Observable<Opcion[]> {
     const clave = fuente.valor ?? 'id';
+    const { q, ...resto } = extra;
     return this.listar(fuente.ruta, {
       page: 0,
       size: 100,
       activo: true,
-      filtros: { ...(fuente.filtros ?? {}), ...extra },
+      q,
+      filtros: { ...(fuente.filtros ?? {}), ...resto },
     }).pipe(
       map((p) =>
         p.items.map((f) => ({
           valor: f[clave],
-          etiqueta: fuente.etiquetas
-            .map((k) => f[k])
-            .filter((v) => v !== null && v !== undefined && v !== '')
-            .join(' · '),
+          etiqueta: fuente.formato
+            ? fuente.formato(f)
+            : fuente.etiquetas
+                .map((k) => f[k])
+                .filter((v) => v !== null && v !== undefined && v !== '')
+                .join(' · '),
         })),
       ),
     );

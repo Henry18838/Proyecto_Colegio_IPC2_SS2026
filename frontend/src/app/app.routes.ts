@@ -33,12 +33,19 @@ export const routes: Routes = [
         data: { roles: ['SUPER_ADMIN', 'ADMIN'] },
         loadComponent: () => import('./pages/usuarios/usuarios').then((m) => m.Usuarios),
       },
-      // Catálogos (CU-06, 07, 10, 11, 14): una sola pantalla genérica, configurada en pages/catalogos/configs.ts
+      // Catálogos (CU-06 a 16, salvo el expediente): una sola pantalla genérica, configurada en pages/catalogos/configs.ts
       ...CATALOGOS.map((cfg) => ({
         path: cfg.ruta,
         canActivate: [roleGuard],
         data: { roles: cfg.rolesVer, config: cfg },
         loadComponent: () => import('./shared/crud-page').then((m) => m.CrudPage),
+      })),
+      // Expediente de estudiante (CU-17)
+      ...['expediente', 'expediente/:id'].map((path) => ({
+        path,
+        canActivate: [roleGuard],
+        data: { roles: ['SUPER_ADMIN', 'ADMIN', 'SECRETARIA'] },
+        loadComponent: () => import('./pages/expediente/expediente').then((m) => m.Expediente),
       })),
       {
         path: 'sin-acceso',

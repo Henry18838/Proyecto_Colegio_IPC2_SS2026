@@ -1,0 +1,225 @@
+<div class="pagina">
+  <div class="encabezado">
+    <div>
+      <h1>Expediente de estudiante</h1>
+      <p class="subtitulo">Busca por nombre o código y navega entre las secciones del expediente</p>
+    </div>
+  </div>
+
+  <mat-form-field appearance="outline" class="buscar">
+    <mat-label>Buscar estudiante</mat-label>
+    <input matInput [formControl]="buscador" [matAutocomplete]="auto" autocomplete="off" />
+    <mat-icon matSuffix>search</mat-icon>
+    <mat-autocomplete #auto="matAutocomplete" [displayWith]="mostrarOpcion" (optionSelected)="elegir($event)">
+      @for (o of sugerencias(); track o.valor) {
+        <mat-option [value]="o">{{ o.etiqueta }}</mat-option>
+      } @empty {
+        <mat-option disabled>No se encontraron estudiantes</mat-option>
+      }
+    </mat-autocomplete>
+  </mat-form-field>
+
+  @if (cargando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (error()) {
+    <div class="mensaje-error" role="alert">{{ error() }}</div>
+  }
+
+  @if (datos(); as d) {
+    <div class="ficha">
+      <div>
+        <h2>{{ d.estudiante['nombres'] }} {{ d.estudiante['apellidos'] }}</h2>
+        <span class="codigo">Código {{ d.estudiante['codigo'] }}</span>
+      </div>
+      <span class="chip" [class.activo]="!soloLectura()">{{ estadoTexto() }}</span>
+    </div>
+
+    @if (soloLectura()) {
+      <div class="aviso" role="status">
+        Estudiante {{ estadoTexto().toLowerCase() }}: el expediente se muestra en modo solo lectura.
+      </div>
+    }
+
+    <mat-tab-group animationDuration="0ms">
+      <mat-tab label="Datos personales">
+        <dl class="datos">
+          <dt>Documento</dt>
+          <dd>{{ d.estudiante['documento'] || '—' }}</dd>
+          <dt>Fecha de nacimiento</dt>
+          <dd>{{ d.estudiante['fechaNacimiento'] | date: 'dd/MM/yyyy' }}</dd>
+          <dt>Género</dt>
+          <dd>{{ genero(d.estudiante['genero']) }}</dd>
+          <dt>Dirección</dt>
+          <dd>{{ d.estudiante['direccion'] || '—' }}</dd>
+          <dt>Teléfono</dt>
+          <dd>{{ d.estudiante['telefono'] || '—' }}</dd>
+          <dt>Correo</dt>
+          <dd>{{ d.estudiante['email'] || '—' }}</dd>
+          <dt>Inscripción actual</dt>
+          <dd>{{ d.estudiante['inscripcionActual'] || 'Sin inscripción en el ciclo activo' }}</dd>
+        </dl>
+      </mat-tab>
+
+      <mat-tab label="Información médica">
+        <dl class="datos">
+          <dt>Tipo de sangre</dt>
+          <dd>{{ d.estudiante['tipoSangre'] || '—' }}</dd>
+          <dt>Alergias</dt>
+          <dd>{{ d.estudiante['alergias'] || '—' }}</dd>
+          <dt>Condiciones médicas</dt>
+          <dd>{{ d.estudiante['condicionesMedicas'] || '—' }}</dd>
+          <dt>Contacto de emergencia</dt>
+          <dd>{{ d.estudiante['contactoEmergencia'] || '—' }}</dd>
+          <dt>Teléfono de emergencia</dt>
+          <dd>{{ d.estudiante['telefonoEmergencia'] || '—' }}</dd>
+        </dl>
+      </mat-tab>
+
+      <mat-tab [label]="'Encargados (' + d.encargados.length + ')'">
+        <div class="barra">
+          @if (!soloLectura()) {
+            <button mat-flat-button (click)="agregarEncargado()">
+              <mat-icon>add</mat-icon>
+              Agregar encargado
+            </button>
+          }
+        </div>
+        <div class="scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Parentesco</th>
+                <th>Teléfono</th>
+                <th>Correo</th>
+                <th>Principal</th>
+                @if (!soloLectura()) {
+                  <th class="acciones">Acciones</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of d.encargados; track e['id']) {
+                <tr>
+                  <td>{{ e['nombre'] }}</td>
+                  <td>{{ e['parentesco'] }}</td>
+                  <td>{{ e['telefono'] }}</td>
+                  <td>{{ e['email'] || '—' }}</td>
+                  <td>{{ e['principal'] ? 'Sí' : 'No' }}</td>
+                  @if (!soloLectura()) {
+                    <td class="acciones">
+                      <button mat-icon-button (click)="editarEncargado(e)" aria-label="Editar encargado">
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button mat-icon-button (click)="quitarEncargado(e)" aria-label="Quitar encargado">
+                        <mat-icon>delete_outline</mat-icon>
+                      </button>
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr>
+                  <td class="vacio" colspan="6">Todavía no hay encargados registrados.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </mat-tab>
+
+      <mat-tab [label]="'Inscripciones (' + d.inscripciones.length + ')'">
+        <div class="scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Año</th>
+                <th>Nivel</th>
+                <th>Grado</th>
+                <th>Carrera</th>
+                <th>Sección</th>
+                <th>Fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (i of d.inscripciones; track i['id']) {
+                <tr>
+                  <td>{{ i['anioNombre'] }}</td>
+                  <td>{{ i['nivelNombre'] }}</td>
+                  <td>{{ i['gradoNombre'] }}</td>
+                  <td>{{ i['carreraNombre'] || '—' }}</td>
+                  <td>{{ i['seccionNombre'] }}</td>
+                  <td>{{ i['fecha'] | date: 'dd/MM/yyyy' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td class="vacio" colspan="6">Sin inscripciones registradas.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </mat-tab>
+
+      <mat-tab [label]="'Pagos (' + d.pagos.length + ')'">
+        <div class="scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Concepto</th>
+                <th>Detalle</th>
+                <th>Monto</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of d.pagos; track p['id']) {
+                <tr>
+                  <td>{{ p['fechaPago'] | date: 'dd/MM/yyyy' }}</td>
+                  <td>{{ concepto(p['concepto']) }}</td>
+                  <td>{{ p['actividad'] || (p['mes'] ? 'Mes ' + p['mes'] : '—') }}</td>
+                  <td>Q {{ p['monto'] | number: '1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td class="vacio" colspan="4">Sin pagos registrados.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </mat-tab>
+
+      <mat-tab [label]="'Notas (' + d.notas.length + ')'">
+        <div class="scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Año</th>
+                <th>Curso</th>
+                <th>Actividades calificadas</th>
+                <th>Puntos obtenidos</th>
+                <th>Puntos posibles</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (n of d.notas; track n['anio'] + n['curso']) {
+                <tr>
+                  <td>{{ n['anio'] }}</td>
+                  <td>{{ n['curso'] }}</td>
+                  <td>{{ n['actividades'] }}</td>
+                  <td>{{ n['puntos'] | number: '1.2-2' }}</td>
+                  <td>{{ n['maximo'] | number: '1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td class="vacio" colspan="5">Sin notas registradas.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  }
+</div>

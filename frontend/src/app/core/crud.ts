@@ -23,9 +23,11 @@ export interface FuenteOpciones {
   filtros?: Record<string, string>;
   /** Si las opciones dependen de otro campo del formulario: su valor viaja como parámetro. */
   dependeDe?: { campo: string; param: string };
+  /** Texto visible armado a mano (si no basta con unir las etiquetas). */
+  formato?: (fila: Fila) => string;
 }
 
-export type TipoCampo = 'texto' | 'textarea' | 'numero' | 'decimal' | 'fecha' | 'opcion' | 'seleccion';
+export type TipoCampo = 'texto' | 'textarea' | 'numero' | 'decimal' | 'fecha' | 'opcion' | 'seleccion' | 'buscador';
 
 /** Un campo del formulario de crear/editar. */
 export interface CampoDef {
@@ -43,6 +45,8 @@ export interface CampoDef {
   fuente?: FuenteOpciones;
   /** El campo se puede elegir al crear, pero no cambia al editar. */
   soloAlCrear?: boolean;
+  /** Valor con el que arranca el formulario al crear. */
+  porDefecto?: string | number;
 }
 
 export type TipoColumna = 'texto' | 'fecha' | 'moneda' | 'opcion' | 'booleano' | 'estado';
@@ -96,6 +100,10 @@ export interface CrudConfig {
   sinEdicion?: boolean;
   /** Tablas de relación: permite quitar una fila (DELETE) tras confirmar. */
   quitar?: { confirmar: string };
+  /** Mensaje al crear un registro (si no, "Registro creado"). */
+  mensajeCreado?: string;
+  /** true agrega un botón por fila que abre el expediente del estudiante. */
+  expediente?: boolean;
   /** Si se indica, al guardar una edición se pide confirmar con este mensaje (reemplazo de maestro). */
   confirmarEdicion?: string;
 }

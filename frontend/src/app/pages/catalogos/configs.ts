@@ -379,6 +379,170 @@ export const ASIGNACIONES: CrudConfig = {
   ],
 };
 
+// ---------------------------------------------------------------------
+// Lote C: estudiantes, inscripciones y expediente
+// ---------------------------------------------------------------------
+
+const ESTADOS_ESTUDIANTE: Opcion[] = [
+  { valor: 'ACTIVO', etiqueta: 'Activo' },
+  { valor: 'INACTIVO', etiqueta: 'Inactivo' },
+  { valor: 'GRADUADO', etiqueta: 'Graduado' },
+];
+const GENEROS: Opcion[] = [
+  { valor: 'M', etiqueta: 'Masculino' },
+  { valor: 'F', etiqueta: 'Femenino' },
+];
+const SI_NO: Opcion[] = [
+  { valor: 'true', etiqueta: 'Sí' },
+  { valor: 'false', etiqueta: 'No' },
+];
+
+/** Estudiantes que se pueden inscribir (solo Activos), con búsqueda por nombre o código. */
+const ESTUDIANTES_ACTIVOS: FuenteOpciones = {
+  ruta: 'estudiantes',
+  etiquetas: ['codigo', 'nombres', 'apellidos'],
+  filtros: { estado: 'ACTIVO' },
+};
+
+/** CU-15 Gestionar estudiantes (no se eliminan: cambian de estado). */
+export const ESTUDIANTES: CrudConfig = {
+  titulo: 'Estudiantes',
+  subtitulo: 'Datos personales y médicos. Los encargados se registran desde el expediente',
+  ruta: 'estudiantes',
+  icono: 'person',
+  botonNuevo: 'Nuevo estudiante',
+  rolesVer: ['SUPER_ADMIN', 'ADMIN', 'SECRETARIA'],
+  puedeEscribir: ['SUPER_ADMIN', 'ADMIN', 'SECRETARIA'],
+  busqueda: true,
+  conEstado: false,
+  expediente: true,
+  filtros: [{ clave: 'estado', etiqueta: 'Estado', opciones: ESTADOS_ESTUDIANTE }],
+  columnas: [
+    { clave: 'codigo', titulo: 'Código' },
+    { clave: 'nombres', titulo: 'Nombres' },
+    { clave: 'apellidos', titulo: 'Apellidos' },
+    { clave: 'inscripcionActual', titulo: 'Inscripción actual' },
+    {
+      clave: 'totalEncargados',
+      titulo: 'Encargado',
+      tipo: 'booleano',
+      etiquetaSi: 'Registrado',
+      etiquetaNo: 'Falta registrar',
+    },
+    { clave: 'estado', titulo: 'Estado', tipo: 'opcion', opciones: ESTADOS_ESTUDIANTE },
+  ],
+  campos: [
+    { clave: 'codigo', etiqueta: 'Código', tipo: 'texto', requerido: true, max: 20 },
+    { clave: 'nombres', etiqueta: 'Nombres', tipo: 'texto', requerido: true, max: 80 },
+    { clave: 'apellidos', etiqueta: 'Apellidos', tipo: 'texto', requerido: true, max: 80 },
+    { clave: 'documento', etiqueta: 'Documento de identificación', tipo: 'texto', max: 20 },
+    { clave: 'fechaNacimiento', etiqueta: 'Fecha de nacimiento', tipo: 'fecha', requerido: true },
+    { clave: 'genero', etiqueta: 'Género', tipo: 'opcion', requerido: true, opciones: GENEROS },
+    { clave: 'direccion', etiqueta: 'Dirección', tipo: 'texto', max: 200 },
+    { clave: 'telefono', etiqueta: 'Teléfono', tipo: 'texto', max: 20 },
+    { clave: 'email', etiqueta: 'Correo', tipo: 'texto', max: 120, email: true },
+    { clave: 'tipoSangre', etiqueta: 'Tipo de sangre', tipo: 'texto', max: 5, ayuda: 'Ejemplo: O+, A-, AB+' },
+    { clave: 'alergias', etiqueta: 'Alergias', tipo: 'texto', max: 200 },
+    { clave: 'condicionesMedicas', etiqueta: 'Condiciones médicas', tipo: 'textarea', max: 300 },
+    { clave: 'contactoEmergencia', etiqueta: 'Contacto de emergencia', tipo: 'texto', max: 120 },
+    { clave: 'telefonoEmergencia', etiqueta: 'Teléfono de emergencia', tipo: 'texto', max: 20 },
+    {
+      clave: 'usuarioId',
+      etiqueta: 'ID de usuario del portal',
+      tipo: 'numero',
+      ayuda: 'Opcional: usuario con el que el estudiante consulta su información',
+    },
+    { clave: 'estado', etiqueta: 'Estado', tipo: 'opcion', requerido: true, opciones: ESTADOS_ESTUDIANTE, porDefecto: 'ACTIVO' },
+  ],
+};
+
+/** CU-15 paso 3: formulario de encargados. Se usa desde el expediente (no tiene pantalla propia). */
+export const ENCARGADOS_CFG: CrudConfig = {
+  titulo: 'Encargado',
+  subtitulo: 'Encargados o padres del estudiante',
+  ruta: 'encargados',
+  icono: 'family_restroom',
+  botonNuevo: 'Agregar encargado',
+  rolesVer: ['SUPER_ADMIN', 'ADMIN', 'SECRETARIA'],
+  puedeEscribir: ['SUPER_ADMIN', 'ADMIN', 'SECRETARIA'],
+  busqueda: false,
+  conEstado: false,
+  columnas: [],
+  campos: [
+    { clave: 'nombre', etiqueta: 'Nombre completo', tipo: 'texto', requerido: true, max: 120 },
+    { clave: 'parentesco', etiqueta: 'Parentesco', tipo: 'texto', requerido: true, max: 40, ayuda: 'Madre, padre, tutor...' },
+    { clave: 'telefono', etiqueta: 'Teléfono', tipo: 'texto', requerido: true, max: 20 },
+    { clave: 'email', etiqueta: 'Correo', tipo: 'texto', max: 120, email: true },
+    { clave: 'direccion', etiqueta: 'Dirección', tipo: 'texto', max: 200 },
+    { clave: 'principal', etiqueta: '¿Es el encargado principal?', tipo: 'opcion', requerido: true, opciones: SI_NO, porDefecto: 'false' },
+  ],
+};
+
+/** CU-16 Inscribir estudiante (Secretaria). Año, fecha y usuario los pone el servidor. */
+export const INSCRIPCIONES: CrudConfig = {
+  titulo: 'Inscripciones',
+  subtitulo: 'Inscribe a un estudiante activo en un grado y sección del año lectivo activo',
+  ruta: 'inscripciones',
+  icono: 'how_to_reg',
+  botonNuevo: 'Nueva inscripción',
+  mensajeCreado: 'Inscripción registrada. El pago de inscripción se registra en Finanzas.',
+  rolesVer: ['SUPER_ADMIN', 'ADMIN', 'SECRETARIA'],
+  puedeEscribir: ['SUPER_ADMIN', 'SECRETARIA'],
+  busqueda: false,
+  conEstado: false,
+  sinEdicion: true,
+  filtros: [
+    { clave: 'anioLectivoId', etiqueta: 'Año lectivo', fuente: ANIOS },
+    { clave: 'gradoId', etiqueta: 'Grado', fuente: GRADOS },
+  ],
+  columnas: [
+    { clave: 'anioNombre', titulo: 'Año' },
+    { clave: 'estudianteNombre', titulo: 'Estudiante' },
+    { clave: 'nivelNombre', titulo: 'Nivel' },
+    { clave: 'gradoNombre', titulo: 'Grado' },
+    { clave: 'carreraNombre', titulo: 'Carrera' },
+    { clave: 'seccionNombre', titulo: 'Sección' },
+    { clave: 'fecha', titulo: 'Fecha', tipo: 'fecha' },
+    { clave: 'registradaPor', titulo: 'Registrada por' },
+  ],
+  campos: [
+    {
+      clave: 'estudianteId',
+      etiqueta: 'Estudiante',
+      tipo: 'buscador',
+      requerido: true,
+      fuente: ESTUDIANTES_ACTIVOS,
+      ayuda: 'Escribe nombre o código. Solo aparecen estudiantes activos',
+    },
+    { clave: 'nivelId', etiqueta: 'Nivel', tipo: 'seleccion', requerido: true, fuente: NIVELES },
+    {
+      clave: 'gradoId',
+      etiqueta: 'Grado',
+      tipo: 'seleccion',
+      requerido: true,
+      fuente: {
+        ruta: 'grados',
+        etiquetas: ['nombre', 'carreraNombre'],
+        filtros: { anioActivo: 'true' },
+        dependeDe: { campo: 'nivelId', param: 'nivelId' },
+      },
+      ayuda: 'En Diversificado el grado ya incluye la carrera',
+    },
+    {
+      clave: 'seccionId',
+      etiqueta: 'Sección',
+      tipo: 'seleccion',
+      requerido: true,
+      fuente: {
+        ruta: 'secciones',
+        etiquetas: ['nombre'],
+        formato: (f) => `${f['nombre']} (${f['cupoMaximo'] - f['inscritos']} cupos libres)`,
+        dependeDe: { campo: 'gradoId', param: 'gradoId' },
+      },
+    },
+  ],
+};
+
 /** Todas las pantallas de catálogo: las rutas y el menú se generan a partir de esta lista. */
 export const CATALOGOS: CrudConfig[] = [
   EMPLEADOS,
@@ -391,4 +555,6 @@ export const CATALOGOS: CrudConfig[] = [
   SECCIONES,
   CURRICULO,
   ASIGNACIONES,
+  ESTUDIANTES,
+  INSCRIPCIONES,
 ];

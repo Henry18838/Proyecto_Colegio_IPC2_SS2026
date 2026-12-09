@@ -14,5 +14,6 @@ export const MENU: MenuItem[] = [
   { label: 'Inicio', icon: 'home', route: '/inicio' },
   { label: 'Usuarios', icon: 'group', route: '/usuarios', roles: ['SUPER_ADMIN', 'ADMIN'] },
 
+  { label: 'Expediente', icon: 'folder_shared', route: '/expediente', roles: ['SUPER_ADMIN', 'ADMIN', 'SECRETARIA'] },
   ...CATALOGOS.map((c) => ({ label: c.titulo, icon: c.icono, route: '/' + c.ruta, roles: c.rolesVer })),
 ];

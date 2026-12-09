@@ -96,6 +96,11 @@
                       <mat-icon>{{ fila['activo'] ? 'toggle_on' : 'toggle_off' }}</mat-icon>
                     </button>
                   }
+                  @if (cfg.expediente) {
+                    <button mat-icon-button (click)="verExpediente(fila)" matTooltip="Ver expediente" aria-label="Ver expediente">
+                      <mat-icon>folder_shared</mat-icon>
+                    </button>
+                  }
                   @if (cfg.quitar) {
                     <button mat-icon-button (click)="quitarFila(fila)" matTooltip="Quitar" aria-label="Quitar">
                       <mat-icon>delete_outline</mat-icon>

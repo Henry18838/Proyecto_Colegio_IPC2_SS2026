@@ -11,7 +11,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { AccionDef, ColumnaDef, CrudConfig, FiltroDef, Fila, Opcion } from '../core/crud';
@@ -47,6 +47,7 @@ export class CrudPage implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   readonly cfg = inject(ActivatedRoute).snapshot.data['config'] as CrudConfig;
 
@@ -157,6 +158,10 @@ export class CrudPage implements OnInit {
     return !this.cfg.editable || this.cfg.editable(fila);
   }
 
+  verExpediente(fila: Fila): void {
+    this.router.navigate(['/expediente', fila['id']]);
+  }
+
   accionVisible(a: AccionDef, fila: Fila): boolean {
     return !a.mostrarSi || a.mostrarSi(fila);
   }
@@ -167,7 +172,9 @@ export class CrudPage implements OnInit {
       .afterClosed()
       .subscribe((guardado) => {
         if (guardado) {
-          this.snack.open(fila ? 'Cambios guardados' : 'Registro creado', 'Cerrar', { duration: 3000 });
+          this.snack.open(fila ? 'Cambios guardados' : (this.cfg.mensajeCreado ?? 'Registro creado'), 'Cerrar', {
+            duration: fila || !this.cfg.mensajeCreado ? 3000 : 8000,
+          });
           this.cargar();
         }
       });

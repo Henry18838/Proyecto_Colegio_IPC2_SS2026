@@ -8,6 +8,8 @@ import {
   ValidatorFn,
   Validators,
 } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -16,6 +18,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { CampoDef, CrudConfig, Fila, Opcion } from '../core/crud';
 import { CrudService } from '../core/crud.service';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { mensajeError } from '../core/http-error';
 import { ConfirmDialog } from './confirm-dialog';
 
@@ -23,7 +26,15 @@ export interface CrudFormData {
   cfg: CrudConfig;
   /** null = crear un registro nuevo. */
   fila: Fila | null;
+  /** Valores que se agregan siempre al guardar (por ejemplo, el estudiante de un encargado). */
+  fijos?: Fila;
 }
+
+/** El buscador exige elegir una opción de la lista, no solo escribir texto. */
+const opcionElegida: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
+  const v = control.value;
+  return v !== null && typeof v === 'object' ? null : { opcionElegida: true };
+};
 
 function mayorQue(limite: number): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
@@ -44,6 +55,7 @@ function mayorQue(limite: number): ValidatorFn {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatAutocompleteModule,
     MatButtonModule,
     MatProgressBarModule,
   ],
@@ -73,6 +85,16 @@ function mayorQue(limite: number): ValidatorFn {
               }
               @case ('fecha') {
                 <input matInput type="date" [formControlName]="c.clave" />
+              }
+              @case ('buscador') {
+                <input matInput type="text" [formControlName]="c.clave" [matAutocomplete]="auto" autocomplete="off" />
+                <mat-autocomplete #auto="matAutocomplete" [displayWith]="mostrarOpcion">
+                  @for (o of opcionesDe(c); track o.valor) {
+                    <mat-option [value]="o">{{ o.etiqueta }}</mat-option>
+                  } @empty {
+                    <mat-option disabled>No hay resultados</mat-option>
+                  }
+                </mat-autocomplete>
               }
               @case ('seleccion') {
                 <mat-select [formControlName]="c.clave">
@@ -131,6 +153,18 @@ export class CrudFormDialog {
 
   constructor() {
     for (const c of this.cfg.campos) {
+      if (c.tipo === 'buscador' && c.fuente) {
+        this.cargarOpciones(c);
+        this.form
+          .get(c.clave)
+          ?.valueChanges.pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed())
+          .subscribe((texto) => {
+            if (typeof texto === 'string') {
+              this.buscar(c, texto);
+            }
+          });
+        continue;
+      }
       if (c.tipo !== 'seleccion' || !c.fuente) {
         continue;
       }
@@ -169,6 +203,15 @@ export class CrudFormDialog {
     });
   }
 
+  private buscar(c: CampoDef, texto: string): void {
+    this.api.opciones(c.fuente!, { q: texto.trim() }).subscribe({
+      next: (ops) => this.opcionesApi.update((o) => ({ ...o, [c.clave]: ops })),
+    });
+  }
+
+  readonly mostrarOpcion = (o: Opcion | string | null): string =>
+    o !== null && typeof o === 'object' ? o.etiqueta : (o ?? '');
+
   opcionesDe(c: CampoDef): Opcion[] {
     return this.opcionesApi()[c.clave] ?? c.opciones ?? [];
   }
@@ -192,7 +235,13 @@ export class CrudFormDialog {
       if (c.email) {
         validadores.push(Validators.email);
       }
-      const inicial = this.data.fila?.[c.clave];
+      if (c.tipo === 'buscador') {
+        validadores.push(opcionElegida);
+      }
+      let inicial = this.data.fila ? this.data.fila[c.clave] : c.porDefecto;
+      if (typeof inicial === 'boolean') {
+        inicial = String(inicial);
+      }
       controles[c.clave] = new FormControl(inicial ?? '', validadores);
     }
     return new FormGroup(controles);
@@ -215,6 +264,9 @@ export class CrudFormDialog {
     if (e['min']) {
       return `Debe ser mayor o igual a ${c.min}`;
     }
+    if (e['opcionElegida']) {
+      return 'Escribe para buscar y elige una opción de la lista';
+    }
     if (e['mayorQue']) {
       return `Debe ser mayor que ${c.mayorQue}`;
     }
@@ -229,7 +281,9 @@ export class CrudFormDialog {
     const datos: Fila = {};
     for (const c of this.cfg.campos) {
       const v = this.form.get(c.clave)?.value;
-      if (v === '' || v === null || v === undefined) {
+      if (c.tipo === 'buscador') {
+        datos[c.clave] = v !== null && typeof v === 'object' ? v.valor : null;
+      } else if (v === '' || v === null || v === undefined) {
         datos[c.clave] = null;
       } else if (c.tipo === 'numero' || c.tipo === 'decimal') {
         datos[c.clave] = Number(v);
@@ -254,7 +308,8 @@ export class CrudFormDialog {
     this.enviar(datos);
   }
 
-  private enviar(datos: Fila): void {
+  private enviar(datosForm: Fila): void {
+    const datos = { ...datosForm, ...(this.data.fijos ?? {}) };
     this.guardando.set(true);
     this.error.set('');
     const peticion = this.data.fila
