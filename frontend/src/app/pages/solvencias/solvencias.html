@@ -1,0 +1,81 @@
+<div class="pagina">
+  <div class="encabezado">
+    <div>
+      <h1>Solvencias</h1>
+      <p class="subtitulo">Constancia de que el estudiante no tiene pagos exigibles pendientes</p>
+    </div>
+  </div>
+
+  <app-buscar-estudiante (elegido)="elegirEstudiante($event)" />
+
+  @if (cargando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (error()) {
+    <div class="mensaje-error" role="alert">{{ error() }}</div>
+  }
+
+  @if (cuenta(); as c) {
+    <div class="ficha">
+      <div>
+        <h2>{{ c['estudiante'].nombres }} {{ c['estudiante'].apellidos }}</h2>
+        <span class="codigo">Código {{ c['estudiante'].codigo }}</span>
+      </div>
+      @if (puedeEmitir()) {
+        <button mat-flat-button (click)="generar()" [disabled]="!c['inscripcion']">
+          <mat-icon>verified</mat-icon>
+          Generar solvencia
+        </button>
+      }
+    </div>
+
+    @if (!c['inscripcion']) {
+      <div class="aviso" role="status">El estudiante no está inscrito en el ciclo activo.</div>
+    } @else {
+      <div class="resumen">
+        <div>
+          <span class="etiqueta">Ciclo</span>
+          <strong>{{ c['anioLectivo'].nombre }}</strong>
+        </div>
+        <div>
+          <span class="etiqueta">Saldo exigible a hoy</span>
+          <strong [class.deuda]="c['saldoExigible'] > 0">Q {{ c['saldoExigible'] | number: '1.2-2' }}</strong>
+        </div>
+      </div>
+    }
+
+    <h3>Solvencias emitidas</h3>
+    <div class="tabla-contenedor">
+      <div class="scroll">
+        <table class="tabla">
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Fecha</th>
+              <th>Ciclo</th>
+              <th>Emitida por</th>
+              <th class="acciones">Documento</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (h of historial(); track h['folio']) {
+              <tr>
+                <td>{{ h['folio'] }}</td>
+                <td>{{ h['fechaEmision'] | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td>{{ h['anio'] }}</td>
+                <td>{{ h['emitidaPor'] }}</td>
+                <td class="acciones">
+                  <button mat-button (click)="reimprimir(h['folio'])">Ver / imprimir</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td class="vacio" colspan="5">Todavía no se ha emitido ninguna solvencia.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>

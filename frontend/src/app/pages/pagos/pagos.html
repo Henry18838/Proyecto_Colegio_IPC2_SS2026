@@ -1,0 +1,144 @@
+<div class="pagina">
+  <div class="encabezado">
+    <div>
+      <h1>Pagos</h1>
+      <p class="subtitulo">Estado de cuenta, registro de pagos y comprobantes</p>
+    </div>
+  </div>
+
+  <app-buscar-estudiante (elegido)="elegirEstudiante($event)" />
+
+  @if (cargando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (error()) {
+    <div class="mensaje-error" role="alert">{{ error() }}</div>
+  }
+
+  @if (cuenta(); as c) {
+    <div class="ficha">
+      <div>
+        <h2>{{ c['estudiante'].nombres }} {{ c['estudiante'].apellidos }}</h2>
+        <span class="codigo">Código {{ c['estudiante'].codigo }}</span>
+      </div>
+      @if (puedeCobrar()) {
+        <button mat-stroked-button (click)="pagarActividad()">
+          <mat-icon>sports_soccer</mat-icon>
+          Pagar actividad
+        </button>
+      }
+    </div>
+
+    @if (!c['inscripcion']) {
+      <div class="aviso" role="status">
+        El estudiante no está inscrito en el ciclo activo: solo se pueden registrar pagos de actividades.
+      </div>
+    } @else {
+      <div class="resumen">
+        <div>
+          <span class="etiqueta">Inscripción</span>
+          <strong>
+            {{ c['inscripcion'].grado }} {{ c['inscripcion'].seccion }}
+            @if (c['inscripcion'].carrera) {
+              · {{ c['inscripcion'].carrera }}
+            }
+          </strong>
+        </div>
+        <div>
+          <span class="etiqueta">Saldo exigible a hoy</span>
+          <strong [class.deuda]="c['saldoExigible'] > 0">Q {{ c['saldoExigible'] | number: '1.2-2' }}</strong>
+        </div>
+        <div>
+          <span class="etiqueta">Saldo total del ciclo</span>
+          <strong>Q {{ c['saldoTotal'] | number: '1.2-2' }}</strong>
+        </div>
+      </div>
+
+      <h3>Cargos del ciclo {{ c['anioLectivo'].nombre }}</h3>
+      @if (c['cargos'].length === 0) {
+        <div class="aviso" role="status">
+          El grado no tiene cuotas definidas. Configúralas en la pantalla de Grados para poder cobrar.
+        </div>
+      } @else {
+        <div class="tabla-contenedor">
+          <div class="scroll">
+            <table class="tabla">
+              <thead>
+                <tr>
+                  <th>Concepto</th>
+                  <th>Monto</th>
+                  <th>Estado</th>
+                  <th class="acciones">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (cg of c['cargos']; track cg['concepto'] + (cg['mes'] ?? '')) {
+                  <tr>
+                    <td>{{ cg['concepto'] === 'INSCRIPCION' ? 'Inscripción' : 'Colegiatura de ' + mes(cg['mes']) }}</td>
+                    <td>Q {{ cg['monto'] | number: '1.2-2' }}</td>
+                    <td>
+                      @if (cg['pagado']) {
+                        <span class="chip activo">Pagado el {{ cg['fechaPago'] | date: 'dd/MM/yyyy' }}</span>
+                      } @else if (cg['exigible']) {
+                        <span class="chip pendiente">Pendiente</span>
+                      } @else {
+                        <span class="chip">Aún no vence</span>
+                      }
+                    </td>
+                    <td class="acciones">
+                      @if (cg['pagado']) {
+                        <button mat-button (click)="comprobante(cg['pagoId'])">
+                          {{ cg['comprobante'] ? 'Comprobante No. ' + cg['comprobante'] : 'Emitir comprobante' }}
+                        </button>
+                      } @else if (puedeCobrar()) {
+                        <button mat-flat-button (click)="pagar(cg)">Registrar pago</button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    }
+
+    <h3>Historial de pagos</h3>
+    <div class="tabla-contenedor">
+      <div class="scroll">
+        <table class="tabla">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Concepto</th>
+              <th>Monto</th>
+              <th>Registrado por</th>
+              <th class="acciones">Comprobante</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of c['pagos']; track p['id']) {
+              <tr>
+                <td>{{ p['fechaPago'] | date: 'dd/MM/yyyy' }}</td>
+                <td>{{ concepto(p) }}</td>
+                <td>Q {{ p['monto'] | number: '1.2-2' }}</td>
+                <td>{{ p['registradoPor'] }}</td>
+                <td class="acciones">
+                  @if (puedeCobrar() || p['comprobante']) {
+                    <button mat-button (click)="comprobante(p['id'])">
+                      {{ p['comprobante'] ? 'No. ' + p['comprobante'] : 'Emitir' }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td class="vacio" colspan="5">Sin pagos registrados.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>

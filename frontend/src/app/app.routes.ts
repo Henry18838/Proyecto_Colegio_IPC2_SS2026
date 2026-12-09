@@ -47,6 +47,19 @@ export const routes: Routes = [
         data: { roles: ['SUPER_ADMIN', 'ADMIN', 'SECRETARIA'] },
         loadComponent: () => import('./pages/expediente/expediente').then((m) => m.Expediente),
       })),
+      // Finanzas (CU-18, 19, 20)
+      {
+        path: 'pagos',
+        canActivate: [roleGuard],
+        data: { roles: ['SUPER_ADMIN', 'ADMIN', 'SECRETARIA'] },
+        loadComponent: () => import('./pages/pagos/pagos').then((m) => m.Pagos),
+      },
+      {
+        path: 'solvencias',
+        canActivate: [roleGuard],
+        data: { roles: ['SUPER_ADMIN', 'ADMIN', 'SECRETARIA'] },
+        loadComponent: () => import('./pages/solvencias/solvencias').then((m) => m.Solvencias),
+      },
       {
         path: 'sin-acceso',
         loadComponent: () => import('./pages/forbidden/forbidden').then((m) => m.Forbidden),
