@@ -24,6 +24,14 @@ public final class Sql {
         return ps;
     }
 
+    /** Interpreta un BOOLEAN de MySQL, que puede llegar como Boolean o como 0/1. */
+    public static boolean si(Object v) {
+        if (v instanceof Boolean) {
+            return (Boolean) v;
+        }
+        return v instanceof Number && ((Number) v).intValue() != 0;
+    }
+
     /** Primer valor numérico, o null si no hay filas. */
     public static Long numero(Connection c, String sql, Object... params) throws SQLException {
         try (PreparedStatement ps = preparar(c, sql, params); ResultSet rs = ps.executeQuery()) {
