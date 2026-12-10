@@ -60,6 +60,16 @@ export const routes: Routes = [
         data: { roles: ['SUPER_ADMIN', 'ADMIN', 'SECRETARIA'] },
         loadComponent: () => import('./pages/solvencias/solvencias').then((m) => m.Solvencias),
       },
+      // Docencia (CU-21 a 24): solo el maestro, y solo sus cursos (el backend lo valida)
+      ...['docencia', 'docencia/:id'].map((path) => ({
+        path,
+        canActivate: [roleGuard],
+        data: { roles: ['MAESTRO'] },
+        loadComponent: () =>
+          path === 'docencia'
+            ? import('./pages/docencia/mis-cursos').then((m) => m.MisCursos)
+            : import('./pages/docencia/curso').then((m) => m.Curso),
+      })),
       {
         path: 'sin-acceso',
         loadComponent: () => import('./pages/forbidden/forbidden').then((m) => m.Forbidden),
